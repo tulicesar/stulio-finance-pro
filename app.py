@@ -150,6 +150,18 @@ st.markdown(f"""
 
     header {{ background-color: rgba(0,0,0,0) !important; }}
     .stApp {{ background: linear-gradient(180deg, #535a61 0%, #495057 40%, #3f454b 100%) fixed; color: #ffffff; }}
+    /* Pestañas con aspecto de botón: la activa en naranja */
+    [data-baseweb="tab-list"] {{ gap: 8px; border-bottom: 2px solid #fca311; }}
+    button[data-baseweb="tab"] {{
+        background: #3a3f44 !important; border: 1px solid #5a6168 !important; border-bottom: none !important;
+        border-radius: 10px 10px 0 0 !important; padding: 10px 22px !important; height: auto !important;
+        transition: background 0.2s ease;
+    }}
+    button[data-baseweb="tab"] p {{ font-size: 0.95rem !important; font-weight: 700 !important; color: #dee2e6 !important; }}
+    button[data-baseweb="tab"]:hover {{ background: #4a5056 !important; }}
+    button[data-baseweb="tab"][aria-selected="true"] {{ background: #fca311 !important; border-color: #fca311 !important; }}
+    button[data-baseweb="tab"][aria-selected="true"] p {{ color: #14213d !important; }}
+    [data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {{ display: none !important; }}
 
     /* ── TABLAS ── */
     [data-testid="stDataEditor"] {{ border-radius: 10px; overflow: hidden; }}
