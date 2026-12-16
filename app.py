@@ -2079,6 +2079,22 @@ if modulo_billeteras_activo and lista_billeteras:
 
         # ── Movimientos pagados con fecha de otro mes ──
         _fuera = movimientos_fuera_de_mes(df_g_full, meses_lista)
+        # Tu mes va de sueldo a sueldo (te pagan a fin de mes): un gasto de los últimos
+        # días del mes anterior pertenece al ciclo de esta hoja, así que no es un error.
+        DIA_INICIO_CICLO = 25
+        def _dentro_de_ciclo(_r):
+            try:
+                _hoja_mes, _hoja_an = str(_r["Hoja"]).rsplit(" ", 1)
+                _ord_hoja = int(_hoja_an) * 12 + meses_lista.index(_hoja_mes)
+                _f = pd.to_datetime(_r["Fecha"], dayfirst=True, errors="coerce")
+                if pd.isna(_f):
+                    return False
+                _ord_f = _f.year * 12 + (_f.month - 1)
+                return _ord_f == _ord_hoja - 1 and _f.day >= DIA_INICIO_CICLO
+            except Exception:
+                return False
+        if not _fuera.empty and "Hoja" in _fuera.columns and "Fecha" in _fuera.columns:
+            _fuera = _fuera[~_fuera.apply(_dentro_de_ciclo, axis=1)]
         if not _fuera.empty:
             st.markdown("**📅 Gastos pagados con fecha de otro mes**")
             st.caption(
