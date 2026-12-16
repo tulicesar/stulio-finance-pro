@@ -1336,6 +1336,9 @@ if os.path.exists(LOGO_APP_H):
     st.image(LOGO_APP_H, use_container_width=True)
 st.markdown(f"## Gestión de {mes_s} {anio_s}")
 
+# Pestañas: Resumen (lo que miras), Registrar (lo diario), Análisis (detalle y gráficas)
+tab_res, tab_reg, tab_ana = st.tabs(["📊 Resumen", "✏️ Registrar", "📈 Análisis"])
+
 df_mes_g = df_g_full[(df_g_full["Periodo"]==mes_s) & (df_g_full["Año"]==anio_s)].copy()
 
 meses_map_r = {m: i for i, m in enumerate(meses_lista)}
@@ -1467,7 +1470,7 @@ def calcular_estado_pago_proyectados(df_proy_rows, df_mov_rows):
 # ══════════════════════════════════════════════════════════
 # TABLA 1: GASTOS / EGRESOS PROYECTADOS
 # ══════════════════════════════════════════════════════════
-with st.expander("📅 Gastos / Egresos Proyectados", expanded=True):
+with tab_reg, st.expander("📅 Gastos / Egresos Proyectados", expanded=True):
     st.caption("Define aquí los gastos que proyectas para el mes. Estos sirven como presupuesto de referencia.")
 
     df_proy_rows = df_mes_g[df_mes_g["Es Proyectado"] == True].copy()
@@ -1540,7 +1543,7 @@ with st.expander("📅 Gastos / Egresos Proyectados", expanded=True):
     # ══════════════════════════════════════════════════════════
     # TABLA 2: EDITAR / AGREGAR MOVIMIENTOS
     # ══════════════════════════════════════════════════════════
-with st.expander("✏️ Editar / Agregar Movimientos", expanded=True):
+with tab_reg, st.expander("✏️ Editar / Agregar Movimientos", expanded=True):
     st.caption("Registra aquí los gastos del día a día. Asocia cada uno a su ítem proyectado si aplica.")
 
     df_mov_rows = df_mes_g[df_mes_g["Es Proyectado"] == False].copy()
@@ -1674,7 +1677,7 @@ with st.expander("✏️ Editar / Agregar Movimientos", expanded=True):
     # ══════════════════════════════════════════════════════════
     # 📈 INGRESOS PROYECTADOS
     # ══════════════════════════════════════════════════════════
-with st.expander("📈 Ingresos Proyectados", expanded=True):
+with tab_reg, st.expander("📈 Ingresos Proyectados", expanded=True):
     st.caption("Define aquí los ingresos que proyectas recibir este mes. Al copiar, la fila migra a su destino y deja de ser proyección.")
 
     # ── Base de datos del periodo ─────────────────────────────
@@ -1808,7 +1811,7 @@ with st.expander("📈 Ingresos Proyectados", expanded=True):
         ].copy()
         guardar_ingresos_proyectados(supabase, token, u_id, mes_s, anio_s, _ip_restantes)
         st.rerun()
-with st.expander("💰 Ingresos Adicionales", expanded=True):
+with tab_reg, st.expander("💰 Ingresos Adicionales", expanded=True):
     df_mes_oi = df_oi_full[(df_oi_full["Periodo"]==mes_s) & (df_oi_full["Año"]==anio_s)].copy()
     _oi_cols   = ["Descripción","Monto"] + (["Billetera"] if modulo_billeteras_activo and lista_billeteras else [])
     _oi_config = {"Monto": _money_column("Monto", help="Valor del ingreso (ej: 400.000)")}
@@ -1836,7 +1839,7 @@ with st.expander("💰 Ingresos Adicionales", expanded=True):
 # 🔄 TRANSFERENCIAS ENTRE BILLETERAS
 # ══════════════════════════════════════════════════════════
 if modulo_billeteras_activo and len(lista_billeteras) >= 2:
-    with st.expander("🔄 Transferencias entre Billeteras", expanded=True):
+    with tab_reg, st.expander("🔄 Transferencias entre Billeteras", expanded=True):
         st.caption("Registra movimientos entre tus propias billeteras. No afectan ingresos ni egresos.")
 
         with st.container():
@@ -1915,32 +1918,30 @@ if st.session_state.get("datos_modificados", False):
     """, unsafe_allow_html=True)
 
 # ── KPIs ─────────────────────────────────────────────────
-st.divider()
-c_kpi = st.columns(5)
-tarj = [
-    ("INGRESOS",           it_total, "black"),
-    ("OBLIG. PAGADAS",     vp,   "green"),
-    ("OBLIG. PENDIENTES",  vpy,  "red"),
-    ("DINERO DISPONIBLE",  fact, "blue"),
-    (label_ahorro,         bf,   "#fca311")
-]
-for i, (l, v, col) in enumerate(tarj):
-    c_kpi[i].markdown(
-        f'<div class="card"><div class="card-label">{l}</div><div class="card-value" style="color:{col}">$ {v:,.0f}</div></div>',
-        unsafe_allow_html=True
-    )
+with tab_res:
+    c_kpi = st.columns(5)
+    tarj = [
+        ("INGRESOS",           it_total, "black"),
+        ("OBLIG. PAGADAS",     vp,   "green"),
+        ("OBLIG. PENDIENTES",  vpy,  "red"),
+        ("DINERO DISPONIBLE",  fact, "blue"),
+        (label_ahorro,         bf,   "#fca311")
+    ]
+    for i, (l, v, col) in enumerate(tarj):
+        c_kpi[i].markdown(
+            f'<div class="card"><div class="card-label">{l}</div><div class="card-value" style="color:{col}">$ {v:,.0f}</div></div>',
+            unsafe_allow_html=True
+        )
 
-if _total_ip > 0:
-    _det_proy = [f"sumando $ {_total_ip:,.0f} de Ingresos Proyectados"]
-    st.markdown(
-        f'<div class="card" style="border:1px dashed #999; opacity:0.85;">'
-        f'<div class="card-label">{label_saldo_proy} AL CIERRE DE {mes_s.upper()} '
-        f'<span style="font-weight:normal;">({" · ".join(_det_proy)})</span></div>'
-        f'<div class="card-value" style="color:#9b59b6">$ {saldo_proyectado:,.0f}</div></div>',
-        unsafe_allow_html=True
-    )
-
-st.divider()
+    if _total_ip > 0:
+        _det_proy = [f"sumando $ {_total_ip:,.0f} de Ingresos Proyectados"]
+        st.markdown(
+            f'<div class="card" style="border:1px dashed #999; opacity:0.85;">'
+            f'<div class="card-label">{label_saldo_proy} AL CIERRE DE {mes_s.upper()} '
+            f'<span style="font-weight:normal;">({" · ".join(_det_proy)})</span></div>'
+            f'<div class="card-value" style="color:#9b59b6">$ {saldo_proyectado:,.0f}</div></div>',
+            unsafe_allow_html=True
+        )
 
 # ══════════════════════════════════════════════════════════
 # 💳 SECCIÓN BILLETERAS
@@ -1952,7 +1953,7 @@ if modulo_billeteras_activo and lista_billeteras:
     _es_mes_real   = (_mes_real == mes_s and _anio_real == anio_s)
     _titulo_estado = _hoy.strftime("%d/%m/%Y") if _es_mes_real else f"cierre de {mes_s} {anio_s}"
 
-    with st.expander(f"💳 Estado de Billeteras — {_titulo_estado}", expanded=True):
+    with tab_res, st.expander(f"💳 Estado de Billeteras — {_titulo_estado}", expanded=True):
 
         _df_i_calc = pd.DataFrame([{
             "Año": anio_s, "Periodo": mes_s, "Nomina": n_in,
@@ -2034,7 +2035,7 @@ if modulo_billeteras_activo and lista_billeteras:
     # ══════════════════════════════════════════════════
     # 🔍 AUDITORÍA DE SALDOS (para cuadrar con el banco)
     # ══════════════════════════════════════════════════
-    with st.expander("🔍 Auditoría de saldos — cuadrar con el banco", expanded=False):
+    with tab_res, st.expander("🔍 Auditoría de saldos — cuadrar con el banco", expanded=False):
         st.caption(
             "Así calcula la app cada billetera, mes a mes, con lo que está **guardado**. "
             "Compara el saldo final de cada mes con tu extracto bancario para encontrar "
@@ -2109,7 +2110,7 @@ if modulo_billeteras_activo and lista_billeteras:
                         f"Revisa gastos sin registrar, sin marcar como pagados o asignados a otra billetera."
                     )
 
-with st.expander("📝 Movimiento de Gastos", expanded=True):
+with tab_ana, st.expander("📝 Movimiento de Gastos", expanded=True):
 
     if not df_mes_g.empty:
         df_mes_g = df_mes_g.sort_values(["Categoría", "Fecha Pago"], ascending=[True, False], na_position="last").reset_index(drop=True)
@@ -2194,7 +2195,7 @@ with st.expander("📝 Movimiento de Gastos", expanded=True):
 # ══════════════════════════════════════════════
 # PRESUPUESTO VS EJECUCIÓN POR CATEGORÍA
 # ══════════════════════════════════════════════
-with st.expander("📊 Presupuesto vs Ejecución por Categoría", expanded=True):
+with tab_res, st.expander("📊 Presupuesto vs Ejecución por Categoría", expanded=True):
 
     df_mes_bd = df_g_full[
         (df_g_full["Periodo"] == mes_s) &
@@ -2337,7 +2338,7 @@ with st.expander("📊 Presupuesto vs Ejecución por Categoría", expanded=True)
         st.markdown(items_html, unsafe_allow_html=True)
 
 # ── GRÁFICAS ─────────────────────────────────────────────
-with st.expander("📊 Análisis de Distribución", expanded=True):
+with tab_ana, st.expander("📊 Análisis de Distribución", expanded=True):
     inf1, inf2, inf3 = st.columns([1.2, 1, 1.2])
 
     with inf1:
@@ -2486,9 +2487,9 @@ with st.expander("📊 Análisis de Distribución", expanded=True):
 # ══════════════════════════════════════════════════════════
 # 🤖 ASESOR IA
 # ══════════════════════════════════════════════════════════
-st.markdown('<div class="section-header"><span>🤖 Asesor IA de Finanzas</span></div>', unsafe_allow_html=True)
+tab_ana.markdown('<div class="section-header"><span>🤖 Asesor IA de Finanzas</span></div>', unsafe_allow_html=True)
 
-with st.expander("💡 Obtener diagnóstico y recomendaciones personalizadas", expanded=False):
+with tab_ana, st.expander("💡 Obtener diagnóstico y recomendaciones personalizadas", expanded=False):
     st.caption("Gemini analiza tus flujos del mes y actúa como tu asesor de finanzas personales.")
 
     resumen_cats = ""
