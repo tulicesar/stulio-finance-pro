@@ -2284,7 +2284,14 @@ with tab_res, st.expander("📊 Presupuesto vs Ejecución por Categoría", expan
                 pct_txt  = "—"
                 adic_pct = "No proyectado"
             adic_txt = f"$ {adicional:,.0f}" if adicional > 0 else "—"
-            adic_col = "#e74c3c" if adicional > 0 else "#6c757d"
+            # Semáforo del gasto adicional: coral si te pasaste poco (o no estaba proyectado),
+            # rojo solo si te pasaste más del 20% de lo proyectado.
+            if adicional <= 0:
+                adic_col = "#6c757d"
+            elif presup > 0 and (adicional / presup * 100) > 20:
+                adic_col = "#ff6b6b"
+            else:
+                adic_col = "#f4a261"
             disp_txt = f"$ {disponible:,.0f}" if disponible > 0 else "—"
             filas_pv += (
                 '<tr style="border-bottom:1px solid #3a3f44">'
