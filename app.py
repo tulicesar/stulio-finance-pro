@@ -1185,10 +1185,18 @@ with st.sidebar:
         "Activar cierre de mes",
         key="toggle_cierre_mes",
         on_change=_on_cierre_change,
-        help="Nivela los ítems proyectados con remanente al final del mes."
+        help=(
+            "Actívalo cuando termine tu mes (el día que te pagan). "
+            "Lo que sobró de cada ítem proyectado deja de contar como pendiente "
+            "y pasa a tu saldo a favor. Ejemplo: si proyectaste \\$375.000 de gasolina "
+            "y gastaste \\$254.749, los \\$120.251 restantes ya no quedan pendientes. "
+            "Se guarda por mes y lo puedes desactivar cuando quieras."
+        )
     )
     if st.session_state["cierre_mes_por_periodo"].get(_periodo_key, False):
-        st.caption("✅ Remanentes proyectados excluidos de pendientes.")
+        st.caption("✅ Mes cerrado: lo que sobró de lo proyectado ya no cuenta como pendiente y pasó a tu saldo a favor.")
+    else:
+        st.caption("Actívalo al terminar tu mes: lo que sobre de lo proyectado dejará de contar como pendiente.")
 
     st.divider()
     if st.button("🚪 Salir"):
