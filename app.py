@@ -89,7 +89,7 @@ LOGO_APP_H   = "LOGOapp horizontal.png"
 SF_FONT      = "SF Pro Display, -apple-system, BlinkMacSystemFont, sans-serif"
 
 LISTA_CATEGORIAS = [
-    "Hogar", "Servicios", "Alimentación", "Transporte", "Gasto Vehiculos",
+    "Hogar", "Servicios", "Alimentación", "Transporte", "Gasolina", "Gasto Vehiculos",
     "Gastos Estacionamientos",
     "Obligaciones Financieras", "Salud", "Educación",
     "Cuidado Personal", "Mascotas", "Viajes y Recreación", "Suscripciones",
@@ -98,7 +98,7 @@ LISTA_CATEGORIAS = [
 
 COLOR_MAP = {
     "Hogar": "#fca311", "Servicios": "#77B5FE", "Alimentación": "#77DD77",
-    "Transporte": "#FF6961", "Gasto Vehiculos": "#FDFD96",
+    "Transporte": "#FF6961", "Gasolina": "#F4A261", "Gasto Vehiculos": "#FDFD96",
     "Obligaciones Financieras": "#84b6f4", "Salud": "#fdcae1",
     "Educación": "#B39EB5", "Cuidado Personal": "#FFD1DC",
     "Mascotas": "#CFCFCF", "Viajes y Recreación": "#AEC6CF",
