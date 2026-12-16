@@ -149,7 +149,7 @@ st.markdown(f"""
     }}
 
     header {{ background-color: rgba(0,0,0,0) !important; }}
-    .stApp {{ background: #495057; color: #ffffff; }}
+    .stApp {{ background: linear-gradient(180deg, #535a61 0%, #495057 40%, #3f454b 100%) fixed; color: #ffffff; }}
 
     /* ── TABLAS ── */
     [data-testid="stDataEditor"] {{ border-radius: 10px; overflow: hidden; }}
@@ -1927,12 +1927,20 @@ if st.session_state.get("datos_modificados", False):
 
 # ── KPIs ─────────────────────────────────────────────────
 with tab_res:
-    c_kpi = st.columns(5)
+    # Dinero disponible = lo que realmente tienes hoy en tus billeteras: va de protagonista
+    st.markdown(
+        f'<div style="background:linear-gradient(135deg,#14213d 0%,#1e3260 100%);border-radius:14px;'
+        f'padding:18px 22px;margin-bottom:12px;border-left:6px solid #fca311;box-shadow:0 4px 14px rgba(0,0,0,0.25)">'
+        f'<div style="font-size:0.8rem;font-weight:800;color:#adb5bd;text-transform:uppercase;letter-spacing:0.08em">💵 Dinero disponible hoy</div>'
+        f'<div style="font-size:2.6rem;font-weight:800;color:#ffffff;line-height:1.15">$ {fact:,.0f}</div>'
+        f'<div style="font-size:0.8rem;color:#adb5bd">Lo que tienes ahora en tus billeteras</div></div>',
+        unsafe_allow_html=True
+    )
+    c_kpi = st.columns(4)
     tarj = [
         ("INGRESOS",           it_total, "black"),
         ("OBLIG. PAGADAS",     vp,   "green"),
         ("OBLIG. PENDIENTES",  vpy,  "red"),
-        ("DINERO DISPONIBLE",  fact, "blue"),
         (label_ahorro,         bf,   "#fca311")
     ]
     for i, (l, v, col) in enumerate(tarj):
@@ -2265,7 +2273,8 @@ with tab_res, st.expander("📊 Presupuesto vs Ejecución por Categoría", expan
             if presup > 0:
                 pct_uso  = ejecutado / presup * 100
                 bar_w    = min(pct_uso, 100)
-                bar_col  = "#e74c3c" if adicional > 0 else color
+                # Verde: vas bien (<75%) · Amarillo: al límite (75–100%) · Rojo: te pasaste (>100%)
+                bar_col  = "#2ecc71" if pct_uso < 75 else ("#f1c40f" if pct_uso <= 100 else "#e74c3c")
                 proy_txt = f"$ {presup:,.0f}"
                 pct_txt  = f"{pct_uso:.0f}%"
                 adic_pct = f"+{adicional / presup * 100:.0f}%" if adicional > 0 else ""
