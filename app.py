@@ -2219,55 +2219,72 @@ with st.expander("📊 Presupuesto vs Ejecución por Categoría", expanded=True)
     cats_con_ref   = df_ed_g[df_ed_g["Valor Referencia"] > 0].groupby("Categoría")["Valor Referencia"].sum()
     df_pagados     = df_ed_g[df_ed_g["Pagado"] == True] if "Pagado" in df_ed_g.columns else pd.DataFrame()
     cats_ejecutado = df_pagados.groupby("Categoría")["Monto"].sum() if not df_pagados.empty else pd.Series(dtype=float)
-    todas_cats     = sorted(cats_con_ref.index.tolist())
+    # Todas las categorías con algo proyectado O con gasto real en el mes.
+    # Las que no tienen proyección (ej. Transporte) también se muestran: todo su gasto es adicional.
+    todas_cats = sorted(
+        set(cats_con_ref[cats_con_ref > 0].index.tolist()) |
+        set(cats_ejecutado[cats_ejecutado > 0].index.tolist()),
+        key=lambda c: -max(float(cats_ejecutado.get(c, 0)), float(cats_con_ref.get(c, 0)))
+    )
 
     if todas_cats:
-        tarjetas_html = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-bottom:16px;">'
+        tot_proy = tot_ejec = tot_adic = tot_disp = 0.0
+        filas_pv = ""
         for cat in todas_cats:
-            presup    = float(cats_con_ref.get(cat, 0))
-            ejecutado = float(cats_ejecutado.get(cat, 0))
-            color     = COLOR_MAP.get(cat, "#aaaaaa")
+            presup     = float(cats_con_ref.get(cat, 0))
+            ejecutado  = float(cats_ejecutado.get(cat, 0))
+            adicional  = max(ejecutado - presup, 0.0)   # gasto por encima de lo proyectado
+            disponible = max(presup - ejecutado, 0.0)
+            tot_proy += presup; tot_ejec += ejecutado; tot_adic += adicional; tot_disp += disponible
+            color = COLOR_MAP.get(cat, "#aaaaaa")
             if presup > 0:
-                disponible = presup - ejecutado
-                pct        = min((ejecutado / presup * 100), 100) if presup > 0 else 0
-                excedido   = ejecutado > presup
-                bar_color  = "#e74c3c" if excedido else color
-                disp_color = "#e74c3c" if excedido else "#2ecc71"
-                disp_label = "Excedido" if excedido else "Disponible"
-                disp_val   = abs(disponible)
-                pct_txt    = f"⚠️ {ejecutado/presup*100:.0f}% — Excedido" if excedido else f"{pct:.0f}% usado"
-                pct_color  = "#e74c3c" if excedido else color
-                tarjetas_html += f"""
-                <div style="background:#3a3f44;border-radius:10px;padding:12px 14px;border-left:4px solid {color}">
-                  <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:{color};margin-bottom:8px">{cat}</div>
-                  <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Presupuesto</div><div style="font-size:13px;font-weight:700;color:#fca311">$ {presup:,.0f}</div></div>
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Ejecutado</div><div style="font-size:13px;font-weight:700;color:#ffffff">$ {ejecutado:,.0f}</div></div>
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">{disp_label}</div><div style="font-size:13px;font-weight:700;color:{disp_color}">$ {disp_val:,.0f}</div></div>
-                  </div>
-                  <div style="background:#2d3238;border-radius:20px;height:8px;overflow:hidden;margin-top:4px">
-                    <div style="width:{pct:.0f}%;height:8px;border-radius:20px;background:{bar_color}"></div>
-                  </div>
-                  <div style="display:flex;justify-content:space-between;margin-top:4px">
-                    <span style="font-size:10px;color:#adb5bd">0%</span>
-                    <span style="font-size:10px;font-weight:700;color:{pct_color}">{pct_txt}</span>
-                    <span style="font-size:10px;color:#adb5bd">100%</span>
-                  </div>
-                </div>"""
+                pct_uso  = ejecutado / presup * 100
+                bar_w    = min(pct_uso, 100)
+                bar_col  = "#e74c3c" if adicional > 0 else color
+                proy_txt = f"$ {presup:,.0f}"
+                pct_txt  = f"{pct_uso:.0f}%"
+                adic_pct = f"+{adicional / presup * 100:.0f}%" if adicional > 0 else ""
             else:
-                tarjetas_html += f"""
-                <div style="background:#3a3f44;border-radius:10px;padding:12px 14px;border-left:4px solid {color}">
-                  <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:{color};margin-bottom:8px">{cat}</div>
-                  <div style="display:flex;justify-content:space-between;margin-bottom:6px">
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Presupuesto</div><div style="font-size:12px;font-weight:700;color:#6c757d">Sin definir</div></div>
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Ejecutado</div><div style="font-size:13px;font-weight:700;color:#ffffff">$ {ejecutado:,.0f}</div></div>
-                    <div style="text-align:center"><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Disponible</div><div style="font-size:12px;font-weight:700;color:#6c757d">—</div></div>
-                  </div>
-                  <div style="background:#2d3238;border-radius:20px;height:8px;margin-top:4px"></div>
-                  <div style="text-align:center;margin-top:4px"><span style="font-size:10px;color:#6c757d">Sin presupuesto asignado</span></div>
-                </div>"""
-        tarjetas_html += '</div>'
-        st.markdown(tarjetas_html, unsafe_allow_html=True)
+                bar_w, bar_col = 100, "#6c757d"
+                proy_txt = '<span style="color:#6c757d">Sin proyectar</span>'
+                pct_txt  = "—"
+                adic_pct = "No proyectado"
+            adic_txt = f"$ {adicional:,.0f}" if adicional > 0 else "—"
+            adic_col = "#e74c3c" if adicional > 0 else "#6c757d"
+            disp_txt = f"$ {disponible:,.0f}" if disponible > 0 else "—"
+            filas_pv += (
+                '<tr style="border-bottom:1px solid #3a3f44">'
+                f'<td style="padding:8px 10px;border-left:4px solid {color};color:#fff;font-weight:700;font-size:12px">{cat}</td>'
+                f'<td style="padding:8px 10px;text-align:right;color:#fca311;font-size:12px">{proy_txt}</td>'
+                f'<td style="padding:8px 10px;text-align:right;color:#fff;font-size:12px">$ {ejecutado:,.0f}</td>'
+                f'<td style="padding:8px 10px;min-width:110px"><div style="background:#2d3238;border-radius:20px;height:8px;overflow:hidden"><div style="width:{bar_w:.0f}%;height:8px;background:{bar_col}"></div></div><div style="font-size:10px;color:#adb5bd;text-align:center;margin-top:2px">{pct_txt}</div></td>'
+                f'<td style="padding:8px 10px;text-align:right;color:#2ecc71;font-size:12px">{disp_txt}</td>'
+                f'<td style="padding:8px 10px;text-align:right;color:{adic_col};font-size:12px;font-weight:700">{adic_txt}<div style="font-size:10px;font-weight:400">{adic_pct}</div></td>'
+                '</tr>'
+            )
+
+        pct_adic_tot = (tot_adic / tot_proy * 100) if tot_proy > 0 else 0
+        resumen_pv  = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">'
+        resumen_pv += f'<div style="flex:1;min-width:160px;background:#3a3f44;border-radius:10px;padding:10px 14px;border-left:4px solid #fca311"><div style="font-size:10px;color:#adb5bd;text-transform:uppercase">Proyectado</div><div style="font-size:16px;font-weight:800;color:#fca311">$ {tot_proy:,.0f}</div></div>'
+        resumen_pv += f'<div style="flex:1;min-width:160px;background:#3a3f44;border-radius:10px;padding:10px 14px;border-left:4px solid #ffffff"><div style="font-size:10px;color:#adb5bd;text-transform:uppercase">Ejecutado</div><div style="font-size:16px;font-weight:800;color:#ffffff">$ {tot_ejec:,.0f}</div></div>'
+        resumen_pv += f'<div style="flex:1;min-width:160px;background:#3a3f44;border-radius:10px;padding:10px 14px;border-left:4px solid #e74c3c"><div style="font-size:10px;color:#adb5bd;text-transform:uppercase">Gastos adicionales</div><div style="font-size:16px;font-weight:800;color:#e74c3c">$ {tot_adic:,.0f}</div><div style="font-size:10px;color:#adb5bd">+{pct_adic_tot:.0f}% sobre lo proyectado</div></div>'
+        resumen_pv += '</div>'
+
+        th_pv = 'padding:9px 10px;color:#fca311;font-size:11px;text-transform:uppercase;font-weight:700'
+        tabla_pv  = '<div style="border-radius:10px;overflow:hidden;margin-bottom:16px"><table style="width:100%;border-collapse:collapse"><thead><tr style="background:#14213d">'
+        tabla_pv += f'<th style="{th_pv};text-align:left">Categoría</th><th style="{th_pv};text-align:right">Proyectado</th><th style="{th_pv};text-align:right">Ejecutado</th><th style="{th_pv};text-align:center">Uso</th><th style="{th_pv};text-align:right">Disponible</th><th style="{th_pv};text-align:right">Gasto adicional</th>'
+        tabla_pv += f'</tr></thead><tbody>{filas_pv}'
+        tabla_pv += (
+            '<tr style="background:#14213d;font-weight:800">'
+            '<td style="padding:9px 10px;color:#fca311;font-size:12px">TOTAL</td>'
+            f'<td style="padding:9px 10px;text-align:right;color:#fca311;font-size:12px">$ {tot_proy:,.0f}</td>'
+            f'<td style="padding:9px 10px;text-align:right;color:#fff;font-size:12px">$ {tot_ejec:,.0f}</td>'
+            '<td></td>'
+            f'<td style="padding:9px 10px;text-align:right;color:#2ecc71;font-size:12px">$ {tot_disp:,.0f}</td>'
+            f'<td style="padding:9px 10px;text-align:right;color:#e74c3c;font-size:12px">$ {tot_adic:,.0f}</td>'
+            '</tr></tbody></table></div>'
+        )
+        st.markdown(resumen_pv + tabla_pv, unsafe_allow_html=True)
     else:
         st.info("Agrega movimientos con Valor de Referencia para ver el presupuesto vs ejecución.")
 
