@@ -2162,6 +2162,12 @@ with st.expander("📝 Movimiento de Gastos", expanded=True):
             return html
 
         df_pagados_t = df[df["Pagado"].fillna(False).astype(bool) == True].copy()
+        # Los ítems proyectados marcados como pagados (Monto 0) no son pagos reales:
+        # su ejecución ya está en los movimientos asociados. Mostrarlos duplicaba el total.
+        if not df_pagados_t.empty:
+            _es_proy_t = df_pagados_t["Es Proyectado"].fillna(False).astype(bool)
+            _monto_t   = pd.to_numeric(df_pagados_t["Monto"], errors="coerce").fillna(0)
+            df_pagados_t = df_pagados_t[~(_es_proy_t & (_monto_t == 0))]
         df_pend_adj  = calcular_pendientes(df)
 
         if st.session_state["cierre_mes_por_periodo"].get(_periodo_key, False) and not df_pend_adj.empty:
