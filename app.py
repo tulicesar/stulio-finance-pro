@@ -1259,9 +1259,10 @@ if st.session_state.get("vista_consolidada") and vinculos_aceptados:
     label_bf_c = "SALDO A FAVOR" if bf_c >= 0 else "DÉFICIT"
 
     st.divider()
-    c_kpi_c = st.columns(5)
+    c_kpi_c = st.columns(6)
     tarj_c = [
-        ("INGRESOS TOTALES", it_c,   "black"),
+        ("SALDO ANTERIOR",   sal_cons, "black"),
+        ("INGRESOS DEL MES", nom_cons + otr_cons, "black"),
         ("OBLIG. PAGADAS",   vp_c,   "green"),
         ("OBLIG. PENDIENTES",vpy_c,  "red"),
         ("DINERO DISPONIBLE",fact_c, "blue"),
@@ -1291,7 +1292,8 @@ if st.session_state.get("vista_consolidada") and vinculos_aceptados:
             <div style="background:#3a3f44;border-radius:12px;padding:16px;border-top:3px solid #fca311;text-align:center">
                 <div style="font-size:0.85rem;font-weight:800;color:#fca311;margin-bottom:12px;text-transform:uppercase">{nombre_u}</div>
                 <div style="display:flex;justify-content:space-around;margin-bottom:8px">
-                    <div><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Ingresos</div><div style="font-size:12px;font-weight:700;color:#fff">$ {it_u:,.0f}</div></div>
+                    <div><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Saldo ant.</div><div style="font-size:12px;font-weight:700;color:#fff">$ {sal_u:,.0f}</div></div>
+                    <div><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Ingresos</div><div style="font-size:12px;font-weight:700;color:#fff">$ {nom_u + otr_u:,.0f}</div></div>
                     <div><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Pagado</div><div style="font-size:12px;font-weight:700;color:#2ecc71">$ {vp_u:,.0f}</div></div>
                     <div><div style="font-size:9px;color:#adb5bd;text-transform:uppercase">Pendiente</div><div style="font-size:12px;font-weight:700;color:#e74c3c">$ {vpy_u:,.0f}</div></div>
                 </div>
@@ -2003,9 +2005,11 @@ with tab_res:
         f'<div style="font-size:0.8rem;color:#adb5bd">Lo que tienes ahora en tus billeteras</div></div>',
         unsafe_allow_html=True
     )
-    c_kpi = st.columns(4)
+    # El saldo anterior va aparte: es plata que venía, no que entró este mes
+    c_kpi = st.columns(5)
     tarj = [
-        ("INGRESOS",           it_total, "black"),
+        ("SALDO ANTERIOR",     float(s_in), "black"),
+        ("INGRESOS DEL MES",   float(n_in) + float(otr_v), "black"),
         ("OBLIG. PAGADAS",     vp,   "green"),
         ("OBLIG. PENDIENTES",  vpy,  "red"),
         (label_ahorro,         bf,   "#fca311")
