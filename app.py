@@ -542,7 +542,7 @@ if "Periodo" not in df_i_full.columns:
 if "Periodo" not in df_g_full.columns:
     df_g_full = pd.DataFrame(columns=["Periodo","Año","Categoría","Descripción","Monto","Valor Referencia","Pagado","Movimiento Recurrente","Fecha Pago","Es Proyectado","Presupuesto Asociado","Es Referencia"])
 if "Periodo" not in df_oi_full.columns:
-    df_oi_full = pd.DataFrame(columns=["Periodo","Año","Descripción","Monto"])
+    df_oi_full = pd.DataFrame(columns=["Periodo","Año","Descripción","Monto","Fecha"])
 if "Periodo" not in df_ip_full.columns:
     df_ip_full = pd.DataFrame(columns=["Periodo","Año","Descripción","Valor Proyectado","Destino Copia","Movimiento Recurrente"])
 
@@ -1592,7 +1592,7 @@ with tab_reg, st.expander("✏️ Editar / Agregar Movimientos", expanded=True):
 
     df_base_mov = df_mov_rows.reindex(
         columns=_cols_mov
-    ).sort_values(["Categoría", "Fecha Pago"], ascending=[True, False], na_position="last").reset_index(drop=True)
+    ).reset_index(drop=True)
 
     if modulo_billeteras_activo and lista_billeteras and "Billetera Pago" in df_base_mov.columns:
         # Movimientos sin billetera (o con una eliminada) → billetera por defecto
@@ -1626,18 +1626,64 @@ with tab_reg, st.expander("✏️ Editar / Agregar Movimientos", expanded=True):
                     df_base_mov.loc[mask & (df_base_mov["Monto"].fillna(0) == 0), "Monto"] = val_proy
             if filas_nuevas:
                 df_nuevas = pd.DataFrame(filas_nuevas)
-                df_base_mov = pd.concat([df_base_mov, df_nuevas], ignore_index=True).sort_values(
-                    ["Categoría", "Fecha Pago"], ascending=[True, False], na_position="last"
-                ).reset_index(drop=True)
+                df_base_mov = pd.concat([df_base_mov, df_nuevas], ignore_index=True)
+
+    # ── ↕️ ORDENAR ────────────────────────────────────────────
+    # st.data_editor no permite ordenar desde el encabezado cuando se pueden
+    # agregar filas, por eso el orden se elige aquí.
+    _cols_orden = {"Fecha": "Fecha Pago", "Categoría": "Categoría", "Descripción": "Descripción",
+                   "Monto": "Monto", "Ítem Proyectado": "Presupuesto Asociado"}
+    if "Billetera Pago" in df_base_mov.columns:
+        _cols_orden["Billetera"] = "Billetera Pago"
+    _cols_orden["Pagado"] = "Pagado"
+
+    # Reordenar reinicia el editor: se bloquea mientras haya cambios sin guardar
+    _ed_key_ant = st.session_state.get("mov_ed_key_actual", "")
+    _ed_estado  = st.session_state.get(_ed_key_ant, {}) if _ed_key_ant.startswith(f"mov_ed_{_periodo_key}_") else {}
+    _hay_pendientes = any(_ed_estado.get(k) for k in ("edited_rows", "added_rows", "deleted_rows"))
+
+    _c_ord, _c_dir = st.columns([2, 3])
+    with _c_ord:
+        _orden_col = st.selectbox("↕️ Ordenar por", list(_cols_orden), key="mov_orden_col",
+                                  disabled=_hay_pendientes)
+    with _c_dir:
+        _orden_dir = st.radio("Sentido", ["⬇️ Descendente", "⬆️ Ascendente"], key="mov_orden_dir",
+                              horizontal=True, disabled=_hay_pendientes)
+    if _hay_pendientes:
+        st.caption("💾 Guarda los cambios para volver a ordenar.")
+
+    def _llave_orden(serie):
+        if serie.name == "Fecha Pago":
+            return pd.to_datetime(serie, errors="coerce")
+        if serie.name == "Monto":
+            return pd.to_numeric(serie, errors="coerce")
+        if serie.name == "Pagado":
+            return serie.fillna(False).astype(bool)
+        return serie.map(lambda v: str(v).strip().lower() if pd.notna(v) and str(v).strip() else None)
+
+    _col_orden = _cols_orden[_orden_col]
+    _asc_orden = _orden_dir == "⬆️ Ascendente"
+    _by  = [_col_orden]
+    _asc = [_asc_orden]
+    if _col_orden != "Fecha Pago":      # empate → lo más reciente primero
+        _by.append("Fecha Pago")
+        _asc.append(False)
+    df_base_mov = df_base_mov.sort_values(
+        _by, ascending=_asc, key=_llave_orden, na_position="last", kind="stable"
+    ).reset_index(drop=True)
 
     df_base_mov["Monto"] = df_base_mov["Monto"].apply(_fmt_miles).astype(object)
+
+    # La llave incluye el orden para que ninguna edición caiga en otra fila
+    _ed_key = f"mov_ed_{_periodo_key}_{_col_orden}_{int(_asc_orden)}"
+    st.session_state["mov_ed_key_actual"] = _ed_key
 
     df_ed_mov = st.data_editor(
         df_base_mov,
         use_container_width=True,
         num_rows="dynamic",
         column_config=config_mov,
-        key=f"mov_ed_{_periodo_key}",
+        key=_ed_key,
         on_change=lambda: st.session_state.update({"datos_modificados": True})
     )
     df_ed_mov["Monto"] = df_ed_mov["Monto"].apply(_parse_miles)
@@ -1794,12 +1840,16 @@ with tab_reg, st.expander("📈 Ingresos Proyectados", expanded=True):
                     if _b2 in ("nan", "None"):
                         _b2 = ""
                     if _d2:
-                        supabase.table("otros_ingresos").insert({
+                        _fila_oi = {
                             "anio": int(anio_s), "periodo": str(mes_s),
                             "descripcion": _d2, "monto": _m2,
                             "billetera": _b2 or (bill_defecto or None),
                             "usuario_id": str(u_id)
-                        }).execute()
+                        }
+                        _f2 = _row_oi.get("Fecha")
+                        if pd.notna(_f2) and str(_f2).strip():
+                            _fila_oi["fecha"] = str(_f2)[:10]
+                        supabase.table("otros_ingresos").insert(_fila_oi).execute()
             except Exception as _e:
                 st.error(f"Error migrando a Ingresos Adicionales: {_e}")
 
@@ -1833,8 +1883,10 @@ with tab_reg, st.expander("📈 Ingresos Proyectados", expanded=True):
         st.rerun()
 with tab_reg, st.expander("💰 Ingresos Adicionales", expanded=True):
     df_mes_oi = df_oi_full[(df_oi_full["Periodo"]==mes_s) & (df_oi_full["Año"]==anio_s)].copy()
-    _oi_cols   = ["Descripción","Monto"] + (["Billetera"] if modulo_billeteras_activo and lista_billeteras else [])
-    _oi_config = {"Monto": _money_column("Monto", help="Valor del ingreso (ej: 400.000)")}
+    _oi_cols   = ["Descripción","Monto"] + (["Billetera"] if modulo_billeteras_activo and lista_billeteras else []) + ["Fecha"]
+    _oi_config = {"Monto": _money_column("Monto", help="Valor del ingreso (ej: 400.000)"),
+                  "Fecha": st.column_config.DateColumn("Fecha", format="DD/MM/YY", width="small",
+                               help="Día en que recibiste el ingreso")}
     if modulo_billeteras_activo and lista_billeteras:
         _oi_config["Billetera"] = st.column_config.SelectboxColumn(
             "💳 Billetera", options=opciones_bill, width="medium",
@@ -1842,6 +1894,9 @@ with tab_reg, st.expander("💰 Ingresos Adicionales", expanded=True):
             help="Cuenta donde recibes este ingreso"
         )
     _oi_base = df_mes_oi.reindex(columns=_oi_cols).reset_index(drop=True)
+    _oi_base["Fecha"] = pd.to_datetime(_oi_base["Fecha"], errors="coerce")
+    _oi_base = _oi_base.sort_values("Fecha", ascending=False, na_position="last",
+                                    kind="stable").reset_index(drop=True)
     if "Billetera" in _oi_base.columns:
         # Ingresos sin billetera (o con una eliminada) → billetera por defecto
         _bo = _oi_base["Billetera"].astype(object)
@@ -2741,6 +2796,7 @@ if st.button("💾  GUARDAR CAMBIOS DEFINITIVOS", use_container_width=True):
                 guardar_ingresos_proyectados(supabase, token, u_id, mes_s, anio_s, _ip_df_calc)
                 st.session_state.pop(_clave_perd, None)
                 st.session_state.datos_modificados = False
+                st.session_state.pop("mov_ed_key_actual", None)
                 st.balloons()
                 st.success("✅ ¡Todo guardado y sincronizado de forma segura!")
                 st.rerun()

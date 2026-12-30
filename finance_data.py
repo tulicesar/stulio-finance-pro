@@ -59,7 +59,7 @@ def cargar_bd(supabase, u_id, token):
             "anio","periodo","saldo_anterior","nomina","otros","usuario_id","billetera"
         ])
         df_oi = pd.DataFrame(r_oi.data) if r_oi.data else pd.DataFrame(columns=[
-            "anio","periodo","descripcion","monto","usuario_id","billetera"
+            "anio","periodo","descripcion","monto","usuario_id","billetera","fecha"
         ])
         df_b = pd.DataFrame(r_b.data) if r_b.data else pd.DataFrame(columns=[
             "id","usuario_id","nombre","created_at"
@@ -89,7 +89,8 @@ def cargar_bd(supabase, u_id, token):
         })
         df_oi = df_oi.rename(columns={
             "anio":"Año", "periodo":"Periodo", "descripcion":"Descripción",
-            "monto":"Monto", "usuario_id":"Usuario", "billetera":"Billetera"
+            "monto":"Monto", "usuario_id":"Usuario", "billetera":"Billetera",
+            "fecha":"Fecha"
         })
         if "anio" in df_sab.columns:
             df_sab = df_sab.rename(columns={"anio":"Año","periodo":"Periodo"})
@@ -164,7 +165,8 @@ def cargar_bd_usuario(supabase, u_id, token):
         df_i  = df_i.rename(columns={"anio":"Año","periodo":"Periodo","saldo_anterior":"SaldoAnterior",
             "nomina":"Nomina","otros":"Otros","usuario_id":"Usuario","billetera":"Billetera"})
         df_oi = df_oi.rename(columns={"anio":"Año","periodo":"Periodo","descripcion":"Descripción",
-            "monto":"Monto","usuario_id":"Usuario","billetera":"Billetera"})
+            "monto":"Monto","usuario_id":"Usuario","billetera":"Billetera",
+            "fecha":"Fecha"})
 
         for df in [df_g, df_i, df_oi]:
             if "Año" in df.columns:
@@ -566,6 +568,19 @@ def guardar_bd(supabase, token, u_id, mes_s, anio_s,
         .eq("anio", int(anio_s)).eq("periodo", str(mes_s)).execute()
     _respaldo_gastos = [{c: f.get(c) for c in _CAMPOS_GASTO} for f in (_r_prev.data or [])]
 
+    # Si hay ingresos adicionales con fecha, confirmar que la columna existe
+    # ANTES de borrar nada (si no, se perderían al fallar el insert)
+    _oi_con_fecha = (not df_oi_limpio.empty and "Fecha" in df_oi_limpio.columns
+                     and df_oi_limpio["Fecha"].notna().any())
+    if _oi_con_fecha:
+        try:
+            supabase.table("otros_ingresos").select("fecha").limit(1).execute()
+        except Exception as _e_col:
+            raise RuntimeError(
+                "No se pudo verificar la columna 'fecha' en otros_ingresos. No se modificó nada. "
+                "Ejecuta en Supabase: ALTER TABLE otros_ingresos ADD COLUMN IF NOT EXISTS fecha date;"
+            ) from _e_col
+
     # Borrar registros anteriores del mes
     supabase.table("gastos").delete().eq("usuario_id", u_id).eq("anio", anio_s).eq("periodo", mes_s).execute()
     supabase.table("otros_ingresos").delete().eq("usuario_id", u_id).eq("anio", anio_s).eq("periodo", mes_s).execute()
@@ -623,6 +638,9 @@ def guardar_bd(supabase, token, u_id, mes_s, anio_s,
                 "billetera": bill_oi if bill_oi else None,
                 "usuario_id": str(u_id)
             })
+            if _oi_con_fecha:
+                f_oi = row.get("Fecha")
+                otros_db[-1]["fecha"] = str(f_oi)[:10] if pd.notna(f_oi) else None
         supabase.table("otros_ingresos").insert(otros_db).execute()
 
     # Insertar ingreso base
