@@ -548,7 +548,7 @@ if "Periodo" not in df_ip_full.columns:
 
 meses_lista = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"]
 
-_hoy = datetime.now()
+_hoy = datetime.now(pytz.timezone("America/Bogota"))  # hora de Colombia, no la del servidor
 _mes_real  = meses_lista[_hoy.month - 1]
 _anio_real = _hoy.year
 
@@ -691,8 +691,10 @@ with st.sidebar:
         st.image(LOGO_SIDEBAR, use_container_width=True)
     st.markdown(f"### 👤 {st.session_state.u_nombre_completo}")
 
-    anio_s = st.selectbox("Año", [2026, 2027, 2028], index=0)
-    mes_s  = st.selectbox("Mes Actual", meses_lista, index=datetime.now().month - 1)
+    # Abre en el año y mes actuales; la lista siempre incluye al menos el año siguiente
+    _anios_lista = list(range(2026, max(2028, _anio_real + 1) + 1))
+    anio_s = st.selectbox("Año", _anios_lista, index=_anios_lista.index(_anio_real))
+    mes_s  = st.selectbox("Mes Actual", meses_lista, index=_hoy.month - 1)
 
     _periodo_key = f"{mes_s}_{anio_s}"
     df_transferencias_full = cargar_transferencias(supabase, u_id, token, mes_s, anio_s)
